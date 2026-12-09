@@ -3,7 +3,11 @@ r"""Keeps the repository free of personal and site information (ADR-0004).
 
     python3 tools/check_neutral.py                 every tracked or new (not ignored) file of the repository
     python3 tools/check_neutral.py --text FILE...  any text, e.g. a commit message or a pull request description
-    python3 tools/check_neutral.py --commits REV   the messages of all commits in REV (e.g. origin/main..HEAD)
+    python3 tools/check_neutral.py --commits REV   all commits in REV (e.g. origin/main..HEAD)
+
+A commit is checked by its message and by its author and committer (ADR-0005): their addresses must be GitHub
+no-reply addresses (<id>+<account>@users.noreply.github.com, a bot's, or GitHub's own for merges), their names hold no
+site term.
 
 Two kinds of rules:
 - Generic rules, here in the code: private and carrier-grade NAT addresses (examples use 192.0.2.0/24 or
@@ -21,8 +25,9 @@ Two kinds of rules:
   NEUTRAL_SITE_TERMS="none: <reason>"; the reason is printed with every run.
 
 Not matched: the publishing account (from the manifest's documentation URL) as "@account", as "<account>/" (URLs,
-merge commits) and in the copyright line of LICENSE. This file itself is checked against site terms only.
-Exit 0 clean, 1 hits (file:line and what matched), 2 no site list.
+merge commits), as the whole name of a commit's author or committer and in the copyright line of LICENSE. This file
+itself is checked against site terms only.
+Exit 0 clean, 1 hits (file:line and what matched), 2 no site list or git cannot list the commits.
 """
 
 import glob
@@ -214,15 +219,45 @@ def check_file(path: str, rel: str, terms, account: str | None) -> list[str]:
     return check_text(raw.decode("utf-8", errors="replace"), rel, terms, account, own)
 
 
-def commit_messages(rev: str) -> list[tuple[str, str]]:
-    out = subprocess.run(
-        [shutil.which("git"), "-C", ROOT, "log", "--format=%h%x00%B%x01", rev],
+def commit_messages(rev: str) -> list[tuple[str, tuple[str, str], str]] | None:
+    """The commits in rev as (name, (author, committer) as "Name <address>", message), or None when git cannot list
+    them."""
+    done = subprocess.run(
+        [shutil.which("git"), "-C", ROOT, "log", "--format=%h%x00%an <%ae>%x00%cn <%ce>%x00%B%x01", rev, "--"],
         capture_output=True,
-        check=True,
         text=True,
-    ).stdout
-    entries = [e.strip("\n") for e in out.split("\x01") if e.strip()]
-    return [(f"commit {e.split(chr(0), 1)[0]}", e.split(chr(0), 1)[1]) for e in entries]
+        encoding="utf-8",
+    )
+    if done.returncode != 0:
+        return None
+    commits = []
+    for entry in (e.strip("\n") for e in done.stdout.split("\x01") if e.strip()):
+        short, author, committer, message = entry.split("\0", 3)
+        commits.append((f"commit {short}", (author, committer), message))
+    return commits
+
+
+# A published commit names its author and committer. Only GitHub's no-reply addresses keep the person's own address
+# (work, private domain) out of the history: the account's no-reply address, a bot's, and GitHub's own for merges.
+IDENTITY = re.compile(r"^(?P<name>.*) <(?P<address>[^<>]*)>$")
+
+
+def check_identities(people: tuple[str, str], name: str, terms, account: str | None) -> list[str]:
+    """Author and committer of one commit: the address must be a GitHub no-reply one, the name holds no site term.
+    The publishing account as the whole name is no hit: it is the one that publishes."""
+    hits = []
+    for role, person in zip(("author", "committer"), people, strict=True):
+        m = IDENTITY.match(person)
+        address = m.group("address").lower() if m else ""
+        if not (address.endswith("@users.noreply.github.com") or address == "noreply@github.com"):
+            hits.append(
+                f"{name}: {role} address {address!r} is no GitHub no-reply address (set user.email to the account's"
+                " <id>+<account>@users.noreply.github.com and rewrite the commit before it is pushed)"
+            )
+        shown = m.group("name") if m else person
+        if not (account and shown.strip().lower() == account.lower()):
+            hits += check_text(shown, f"{name} {role}", terms, account)
+    return hits
 
 
 def main(argv: list[str]) -> int:
@@ -236,7 +271,14 @@ def main(argv: list[str]) -> int:
             print(f"check_neutral: {argv[1]!r} is no revision range", file=sys.stderr)
             return 2
         msgs = commit_messages(argv[1])
-        hits = [h for name, text in msgs for h in check_text(text, name, terms, account)]
+        if msgs is None:
+            print(f"check_neutral: git cannot list the commits {argv[1]!r}; name a revision range", file=sys.stderr)
+            return 2
+        hits = [
+            h
+            for name, people, text in msgs
+            for h in check_identities(people, name, terms, account) + check_text(text, name, terms, account)
+        ]
         count = len(msgs)
     else:
         files = repo_files()

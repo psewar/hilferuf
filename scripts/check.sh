@@ -19,7 +19,7 @@ n=$?
 if git rev-parse --verify --quiet origin/main >/dev/null; then
   "$VENV/bin/python" tools/check_neutral.py --commits origin/main..HEAD || rc=1
 else
-  echo "check_neutral: no origin/main in this checkout, commit messages not checked"
+  echo "check_neutral: no origin/main in this checkout, commits not checked"
 fi
 "$VENV/bin/ruff" check . || rc=1
 "$VENV/bin/ruff" format --check . || rc=1
