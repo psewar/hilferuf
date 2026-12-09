@@ -4,8 +4,10 @@ The cases name what the rules look for, so the tool checks this file against sit
 """
 
 import importlib.util
+import os
 from pathlib import Path
 import re
+import subprocess
 
 import pytest
 
@@ -110,3 +112,56 @@ def test_option_looking_revision_is_refused(monkeypatch, tmp_path) -> None:
     out = tmp_path / "written-by-git"
     assert check_neutral.main(["--commits", f"--output={out}"]) == 2
     assert not out.exists()
+
+
+GOOD = "acct <123+acct@users.noreply.github.com>"
+
+
+@pytest.mark.parametrize(
+    "person", [GOOD, "GitHub <noreply@github.com>", "bot[bot] <4+bot[bot]@users.noreply.github.com>"]
+)
+def test_no_reply_identity_is_accepted(person: str) -> None:
+    assert not check_neutral.check_identities((person, person), "commit x", None, None)
+
+
+@pytest.mark.parametrize("person", ["Some One <dev@example.org>", "acct <acct@github.com>"])
+def test_identity_without_no_reply_address_is_a_hit(person: str) -> None:
+    hits = check_neutral.check_identities((person, GOOD), "commit x", None, None)
+    assert len(hits) == 1 and "author address" in hits[0]
+
+
+def test_site_term_in_author_name_is_a_hit() -> None:
+    terms = [(re.compile(r"(?<![A-Za-z0-9])alice(?![A-Za-z0-9])", re.IGNORECASE), "")]
+    alice = "Alice Doe <1+acct@users.noreply.github.com>"
+    assert len(check_neutral.check_identities((alice, GOOD), "commit x", terms, None)) == 1
+
+
+def test_publishing_account_as_whole_author_name_is_no_hit() -> None:
+    terms = [(re.compile(r"(?<![A-Za-z0-9])acct(?![A-Za-z0-9])", re.IGNORECASE), "")]
+    assert not check_neutral.check_identities((GOOD, GOOD), "commit x", terms, "acct")
+    longer = "acct Doe <1+acct@users.noreply.github.com>"
+    assert len(check_neutral.check_identities((longer, GOOD), "commit x", terms, "acct")) == 1
+
+
+def test_commits_carry_author_and_committer(monkeypatch, tmp_path) -> None:
+    for var in [v for v in os.environ if v.startswith("GIT_")]:
+        monkeypatch.delenv(var)  # GIT_DIR or GIT_WORK_TREE would send these commits into the real repository
+    git = ["git", "-C", str(tmp_path), "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    for who, mail in (("acct", "1+acct@users.noreply.github.com"), ("Some One", "dev@example.org")):
+        subprocess.run(
+            [*git, "-c", f"user.name={who}", "-c", f"user.email={mail}", "commit", "-q", "--allow-empty", "-m", "x"],
+            check=True,
+        )
+    monkeypatch.setattr(check_neutral, "ROOT", str(tmp_path))
+    commits = check_neutral.commit_messages("HEAD")
+    assert commits is not None and len(commits) == 2
+    hits = [h for name, people, _ in commits for h in check_neutral.check_identities(people, name, None, None)]
+    assert len(hits) == 2 and all("address 'dev@example.org'" in h for h in hits)
+    monkeypatch.setenv("NEUTRAL_SITE_TERMS", "none: test")
+    assert check_neutral.main(["--commits", "HEAD"]) == 1
+
+
+def test_unreadable_revision_range_refuses(monkeypatch) -> None:
+    monkeypatch.setenv("NEUTRAL_SITE_TERMS", "none: test")
+    assert check_neutral.main(["--commits", "no-such-ref..HEAD"]) == 2

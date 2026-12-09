@@ -31,7 +31,7 @@ built this way: [docs/adr](docs/adr/README.md).
 
     bash scripts/check.sh
 
-Runs `tools/check_neutral.py` (files and the commit messages of the branch), `ruff check`, `ruff format --check` and
+Runs `tools/check_neutral.py` (files, and the commits of the branch: message, author and committer), `ruff check`, `ruff format --check` and
 `pytest` in a Python 3.14 virtual environment created with [uv](https://docs.astral.sh/uv/). Home Assistant tests need
 Linux (or WSL); they import `fcntl`. CI additionally runs `hassfest` and the HACS validation.
 
@@ -49,6 +49,8 @@ Linux (or WSL); they import `fcntl`. CI additionally runs `hassfest` and the HAC
 
 No names of people, host names, addresses, devices, local paths or stories of a specific installation in code, tests,
 docs, commit messages or pull request texts (ADR-0004). Decisions name a role (`decision-makers: maintainer`).
+Commit with the account's GitHub no-reply address as `user.email`; the check refuses any other author or
+committer address (ADR-0005).
 Examples use placeholders (`host-a.example.org`, `192.0.2.0/24`).
 
 `tools/check_neutral.py` enforces this. Its list of site terms (people, hosts, domains, devices) stays outside the

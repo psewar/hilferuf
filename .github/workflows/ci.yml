@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # origin/main, so scripts/check.sh checks the commits of the pull request (ADR-0005)
       - uses: astral-sh/setup-uv@v7
       - name: ruff, pytest, personal and site information (generic rules)
         env:
