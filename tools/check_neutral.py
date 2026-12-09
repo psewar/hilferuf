@@ -8,7 +8,8 @@ r"""Keeps the repository free of personal and site information (ADR-0004).
 Two kinds of rules:
 - Generic rules, here in the code: private and carrier-grade NAT addresses (examples use 192.0.2.0/24 or
   2001:db8::/32), host names in URLs that are neither placeholders (*.example, *.invalid, *.test, example.org) nor a
-  public site in PUBLIC, e-mail addresses other than GitHub noreply and placeholders, paths outside the repository
+  public site in PUBLIC, e-mail addresses other than GitHub's, placeholders and loopback (a version pin such as
+  name@v1.2.3 is no address), paths outside the repository
   (/mnt/<drive>/, /home/<user>/, C:\Users\<user>\, \\wsl$\), and the wording of an operations log ("first real
   test", "at home", "since 2026-12-09").
 - Site terms: names of people, host names, domains, devices and paths of one installation. They stay outside the
@@ -61,7 +62,8 @@ IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w]|\.\d)")
 IPV6 = re.compile(r"(?<![\w:.])[0-9a-fA-F]{1,4}:[0-9a-fA-F]{0,4}:[0-9a-fA-F:]*(?:/\d{1,3})?(?![\w:])")
 URL_HOST = re.compile(r"\b(?:https?|wss?|ssh|mqtts?|tcp)://(?:[^@/\s\"'`<>]+@)?([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")
-EMAIL_ALLOWED = ("users.noreply.github.com", "noreply.github.com", "anthropic.com", *PLACEHOLDER_SUFFIXES)
+EMAIL_ALLOWED = ("users.noreply.github.com", "noreply.github.com", "github.com", "anthropic.com", *PLACEHOLDER_SUFFIXES)
+VERSION_PIN = re.compile(r"v?\d+(?:\.\d+)+")  # go install tool@v1.9.0, module@v0.31.0: a version, not a mail domain
 OUTSIDE_PATHS = re.compile(
     r"/mnt/[a-z]/|/home/(?!assistant\b)[a-z_][\w.-]*/|[A-Za-z]:\\+Users\\+|[\\/]{2}wsl(?:\.localhost|\$)[\\/]",
     re.IGNORECASE,
@@ -100,8 +102,11 @@ def generic(line: str) -> list[str]:
             continue
         found.append(f"host name {host} (use a placeholder like host-a.example.org, or add a public site to PUBLIC)")
     for m in EMAIL.finditer(line):
-        if not m.group(1).lower().endswith(EMAIL_ALLOWED):
-            found.append(f"e-mail address {m.group()}")
+        domain = m.group(1).lower()
+        kind = _loopback_or_address(domain)
+        if kind == "loopback" or (not kind and VERSION_PIN.fullmatch(domain)) or domain.endswith(EMAIL_ALLOWED):
+            continue
+        found.append(f"e-mail address {m.group()}")
     m = OUTSIDE_PATHS.search(line)
     if m:
         found.append(f"path outside the repository {m.group()!r}")
@@ -114,6 +119,13 @@ def generic(line: str) -> list[str]:
         if m:
             found.append(f"dated observation {m.group()!r}")
     return found
+
+
+def _loopback_or_address(domain: str) -> str:
+    """'loopback' for 127.0.0.0/8, 'address' for any other IPv4 literal, '' for a name or version."""
+    if not re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", domain) or any(int(p) > 255 for p in domain.split(".")):
+        return ""
+    return "loopback" if ipaddress.ip_address(domain).is_loopback else "address"
 
 
 def load_terms() -> tuple[list | None, str | None]:
@@ -220,6 +232,9 @@ def main(argv: list[str]) -> int:
         hits = [h for p in argv[1:] for h in check_file(p, p, terms, account)]
         count = len(argv[1:])
     elif argv[:1] == ["--commits"] and len(argv) == 2:
+        if argv[1].startswith("-"):  # it would reach git log as an option (e.g. --output=<file>)
+            print(f"check_neutral: {argv[1]!r} is no revision range", file=sys.stderr)
+            return 2
         msgs = commit_messages(argv[1])
         hits = [h for name, text in msgs for h in check_text(text, name, terms, account)]
         count = len(msgs)

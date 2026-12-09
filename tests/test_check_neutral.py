@@ -22,6 +22,7 @@ _spec.loader.exec_module(check_neutral)
         "server at 192.168.1.20",
         "see http://nas.lan.internal/status",
         "mail me: someone@private-domain.ch",
+        "mail to x@10.0.0.5",
         "stored in /home/alice/models",
         r"copy to C:\Users\alice\Desktop",
         "data on /mnt/g/training",
@@ -43,6 +44,10 @@ def test_generic_rules_find(line: str) -> None:
         "host-a.example.org",
         "Co-Authored-By: Claude <noreply@anthropic.com>",
         "author <someone@users.noreply.github.com>",
+        "contact support@github.com",
+        "go install golang.org/x/vuln/cmd/govulncheck@v1.9.0",
+        "github.com/gorilla/websocket@v1.5.3 and gopkg.in/yaml.v3@v3.0.1",
+        "ws://test-only@127.0.0.1:1/ and user@127.0.0.1",
         "Home Assistant at home assistant level",
         "date: 2026-12-09",
         "## 0.1.0 (2026-12-09)",
@@ -98,3 +103,10 @@ def test_list_directory_reads_every_txt(monkeypatch, tmp_path) -> None:
     hits = check_neutral.check_text("Alice on host-7", "README.md", terms, None)
     assert len(hits) == 2
     assert "use a role" in hits[0]
+
+
+def test_option_looking_revision_is_refused(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("NEUTRAL_SITE_TERMS", "none: test")
+    out = tmp_path / "written-by-git"
+    assert check_neutral.main(["--commits", f"--output={out}"]) == 2
+    assert not out.exists()
