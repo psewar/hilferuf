@@ -1,0 +1,100 @@
+"""Tests for tools/check_neutral.py (ADR-0004).
+
+The cases name what the rules look for, so the tool checks this file against site terms only.
+"""
+
+import importlib.util
+from pathlib import Path
+import re
+
+import pytest
+
+_spec = importlib.util.spec_from_file_location(
+    "check_neutral", Path(__file__).resolve().parent.parent / "tools" / "check_neutral.py"
+)
+check_neutral = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(check_neutral)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "server at 192.168.1.20",
+        "see http://nas.lan.internal/status",
+        "mail me: someone@private-domain.ch",
+        "stored in /home/alice/models",
+        r"copy to C:\Users\alice\Desktop",
+        "data on /mnt/g/training",
+        "In the first real test it failed",
+        "our kids shout it",
+        "works since 2026-12-09",
+    ],
+)
+def test_generic_rules_find(line: str) -> None:
+    assert check_neutral.generic(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "example at 192.0.2.10",
+        "version 1.10.2.3",
+        "see https://github.com/home-assistant/core",
+        "host-a.example.org",
+        "Co-Authored-By: Claude <noreply@anthropic.com>",
+        "author <someone@users.noreply.github.com>",
+        "Home Assistant at home assistant level",
+        "date: 2026-12-09",
+        "## 0.1.0 (2026-12-09)",
+        "the path `/home/assistant/config` in quotes is a placeholder",
+    ],
+)
+def test_generic_rules_allow(line: str) -> None:
+    assert not check_neutral.generic(line)
+
+
+def _terms(*words: str):
+    return [(re.compile(r"(?<![A-Za-z0-9])" + re.escape(w) + r"(?![A-Za-z0-9])", re.IGNORECASE), "") for w in words]
+
+
+def test_site_terms_match_whole_words_everywhere() -> None:
+    terms = _terms("alice", "hostx")
+    assert check_neutral.check_text("decision-makers: Alice", "docs/adr/0001-x.md", terms, None)
+    assert check_neutral.check_text("runs on HOSTX", "README.md", terms, None)
+    assert not check_neutral.check_text("malice and hostxy", "README.md", terms, None)
+
+
+def test_publishing_account_is_allowed_where_it_publishes() -> None:
+    terms = _terms("acct")
+    ok = [
+        ("https://github.com/acct/hilferuf", "README.md"),
+        ('"codeowners": ["@acct"]', "custom_components/hilferuf/manifest.json"),
+        ("Copyright (c) 2026 acct", "LICENSE"),
+        ("Merge pull request #1 from acct/branch", "commit abc"),
+    ]
+    for line, rel in ok:
+        assert not check_neutral.check_text(line, rel, terms, "acct"), line
+    assert check_neutral.check_text("runs on acct", "README.md", terms, "acct")
+
+
+def test_missing_list_refuses(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("NEUTRAL_SITE_TERMS", str(tmp_path / "missing"))
+    with pytest.raises(SystemExit) as exit_info:
+        check_neutral.load_terms()
+    assert exit_info.value.code == 2
+
+
+def test_generic_only_needs_a_reason(monkeypatch) -> None:
+    monkeypatch.setenv("NEUTRAL_SITE_TERMS", "none: CI has no list")
+    assert check_neutral.load_terms() == (None, "CI has no list")
+
+
+def test_list_directory_reads_every_txt(monkeypatch, tmp_path) -> None:
+    (tmp_path / "a.txt").write_text("# comment\nperson:alice # use a role\n", encoding="utf-8")
+    (tmp_path / "b.txt").write_text("re:\\bhost-\\d+\\b\n", encoding="utf-8")
+    monkeypatch.setenv("NEUTRAL_SITE_TERMS", str(tmp_path))
+    terms, reason = check_neutral.load_terms()
+    assert reason is None
+    hits = check_neutral.check_text("Alice on host-7", "README.md", terms, None)
+    assert len(hits) == 2
+    assert "use a role" in hits[0]

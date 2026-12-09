@@ -1,0 +1,24 @@
+[project]
+name = "hilferuf"
+version = "0.1.0"
+description = "Home Assistant speech-to-text wrapper that turns a 'Hilfe' wake word into a reliable conversation command"
+requires-python = ">=3.14"
+
+[dependency-groups]
+test = ["pytest-homeassistant-custom-component", "ruff"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["custom_components"]
+known-third-party = ["homeassistant"]
+force-sort-within-sections = true

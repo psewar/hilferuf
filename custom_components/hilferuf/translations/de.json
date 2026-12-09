@@ -1,0 +1,38 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hilferuf",
+        "description": "Spracherkennung für eine Pipeline, die nach einem Weckwort „Hilfe“ läuft. Sie liefert immer das Auslösewort, damit der Alarm nie davon abhängt, ob Sprache erkannt wird. Was nach dem Weckwort gesagt wird, kommt als Details dazu.",
+        "data": {
+          "wrapped_stt": "Spracherkennung für Details",
+          "listen_seconds": "Hörfenster",
+          "trigger_word": "Auslösewort"
+        },
+        "data_description": {
+          "wrapped_stt": "Dienst, der verschriftlicht, was nach dem Weckwort folgt (z. B. „Feuer“). Freiwillig: ohne ihn kommt nur das Auslösewort zurück.",
+          "listen_seconds": "Wie lange nach dem Weckwort auf Details gehört wird. Ein längeres Fenster verzögert den Alarm.",
+          "trigger_word": "Steht immer als erstes Wort im gelieferten Satz. Der Sprachauslöser deiner Automation muss darauf passen."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Hilferuf",
+        "description": "Änderungen gelten sofort; der Eintrag wird neu geladen.",
+        "data": {
+          "wrapped_stt": "Spracherkennung für Details",
+          "listen_seconds": "Hörfenster",
+          "trigger_word": "Auslösewort"
+        },
+        "data_description": {
+          "wrapped_stt": "Dienst, der verschriftlicht, was nach dem Weckwort folgt (z. B. „Feuer“). Freiwillig: ohne ihn kommt nur das Auslösewort zurück.",
+          "listen_seconds": "Wie lange nach dem Weckwort auf Details gehört wird. Ein längeres Fenster verzögert den Alarm.",
+          "trigger_word": "Steht immer als erstes Wort im gelieferten Satz. Der Sprachauslöser deiner Automation muss darauf passen."
+        }
+      }
+    }
+  }
+}

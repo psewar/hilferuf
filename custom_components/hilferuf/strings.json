@@ -1,0 +1,38 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hilferuf",
+        "description": "Speech-to-text engine for a pipeline that runs after a \"Hilfe\" wake word. It always returns the trigger word, so the alarm never depends on recognising speech. Whatever follows the wake word is added as details.",
+        "data": {
+          "wrapped_stt": "Speech-to-text for details",
+          "listen_seconds": "Listening window",
+          "trigger_word": "Trigger word"
+        },
+        "data_description": {
+          "wrapped_stt": "Engine that transcribes what follows the wake word (e.g. \"Feuer\"). Optional: without it, only the trigger word is returned.",
+          "listen_seconds": "How long to listen for details after the wake word. Longer windows delay the alarm.",
+          "trigger_word": "Always the first word of the returned sentence. Your automation's conversation trigger must match it."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Hilferuf",
+        "description": "Changes take effect immediately; the entry reloads.",
+        "data": {
+          "wrapped_stt": "Speech-to-text for details",
+          "listen_seconds": "Listening window",
+          "trigger_word": "Trigger word"
+        },
+        "data_description": {
+          "wrapped_stt": "Engine that transcribes what follows the wake word (e.g. \"Feuer\"). Optional: without it, only the trigger word is returned.",
+          "listen_seconds": "How long to listen for details after the wake word. Longer windows delay the alarm.",
+          "trigger_word": "Always the first word of the returned sentence. Your automation's conversation trigger must match it."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "domain": "hilferuf",
+  "name": "Hilferuf",
+  "codeowners": ["@psewar"],
+  "config_flow": true,
+  "dependencies": ["stt"],
+  "documentation": "https://github.com/psewar/hilferuf",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/psewar/hilferuf/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
