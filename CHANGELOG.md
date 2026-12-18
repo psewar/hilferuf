@@ -9,3 +9,7 @@
   addresses; `--commits` refuses a revision that looks like an option instead of passing it to `git log`.
 - `tools/check_neutral.py --commits` also checks author and committer: only GitHub no-reply addresses, no site
   term in the name (ADR-0005). CI checks out the full history, so it checks the commits of every pull request.
+- `tools/check_neutral.py --commits` holds only the maintainer's commits to GitHub no-reply addresses (ADR-0006):
+  `--by` names the account that brought the commits, someone else's keep their identity, also in a `Signed-off-by:`
+  line; `--push` checks a push without the merges and squashes GitHub committed. CI passes the pull request author or
+  the account that pushed, and now also checks pushes to `main`.
