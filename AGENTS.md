@@ -31,7 +31,8 @@ built this way: [docs/adr](docs/adr/README.md).
 
     bash scripts/check.sh
 
-Runs `tools/check_neutral.py` (files, and the commits of the branch: message, author and committer), `ruff check`, `ruff format --check` and
+Runs `tools/check_neutral.py` (files, and the commits of the branch: every message, author and committer of the
+maintainer's commits), `ruff check`, `ruff format --check` and
 `pytest` in a Python 3.14 virtual environment created with [uv](https://docs.astral.sh/uv/). Home Assistant tests need
 Linux (or WSL); they import `fcntl`. CI additionally runs `hassfest` and the HACS validation.
 
@@ -49,8 +50,10 @@ Linux (or WSL); they import `fcntl`. CI additionally runs `hassfest` and the HAC
 
 No names of people, host names, addresses, devices, local paths or stories of a specific installation in code, tests,
 docs, commit messages or pull request texts (ADR-0004). Decisions name a role (`decision-makers: maintainer`).
-Commit with the account's GitHub no-reply address as `user.email`; the check refuses any other author or
-committer address (ADR-0005).
+The maintainer, the account in the manifest's documentation URL, commits with the account's GitHub no-reply address
+as `user.email`; the check refuses any other author or committer address in the maintainer's pull requests and pushes
+(ADR-0005). Everyone else commits under the identity they chose, also in a `Signed-off-by:` line: the check leaves it
+to them (ADR-0006).
 Examples use placeholders (`host-a.example.org`, `192.0.2.0/24`).
 
 `tools/check_neutral.py` enforces this. Its list of site terms (people, hosts, domains, devices) stays outside the

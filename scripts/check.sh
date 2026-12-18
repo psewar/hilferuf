@@ -16,8 +16,17 @@ rc=0
 n=$?
 [ "$n" -eq 2 ] && exit 2  # no site term list: the tool said how to go on
 [ "$n" -ne 0 ] && rc=1
-if git rev-parse --verify --quiet origin/main >/dev/null; then
-  "$VENV/bin/python" tools/check_neutral.py --commits origin/main..HEAD || rc=1
+# Whose commits they are (ADR-0006): CI names the author of the pull request or the account that pushed in
+# NEUTRAL_COMMITS_BY; a local run checks them as the maintainer's. CI names the commit before a push in
+# NEUTRAL_PUSH_BEFORE; a push is checked on the branch's own line, without the commits GitHub made itself.
+commits() {
+  if [ -n "${NEUTRAL_COMMITS_BY+set}" ]; then set -- "$@" --by "$NEUTRAL_COMMITS_BY"; fi
+  "$VENV/bin/python" tools/check_neutral.py --commits "$@"
+}
+if [ -n "${NEUTRAL_PUSH_BEFORE:-}" ] && [ "$NEUTRAL_PUSH_BEFORE" != 0000000000000000000000000000000000000000 ]; then
+  commits "$NEUTRAL_PUSH_BEFORE..HEAD" --push || rc=1
+elif git rev-parse --verify --quiet origin/main >/dev/null; then
+  commits origin/main..HEAD || rc=1
 else
   echo "check_neutral: no origin/main in this checkout, commits not checked"
 fi
